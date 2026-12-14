@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#0b0f1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>운동 체크</title>
+<meta name="claude:search" content="매일 수영, 골프연습, 푸시업 개수를 기록하는 모바일 운동 체크리스트 앱입니다. 날짜별로 운동을 체크하면 이번 달 수영·골프 일수가 원형 그래프로, 푸시업 개수가 일별 막대그래프로 표시됩니다. 어두운 배경에 하늘색·연두색·주황색 포인트를 쓴 운동 트래커, 해빗 트래커 스타일입니다.">
+<style>
+:root{
+  --bg:#0b0f1a;--card:#141a2a;--card2:#1b2337;--line:#263049;
+  --text:#f2f5fb;--sub:#8c97b2;
+  --swim:#22d3ee;--swim2:#3b82f6;
+  --golf:#a3e635;--golf2:#22c55e;
+  --push:#fb923c;--push2:#f43f5e;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:radial-gradient(900px 500px at 85% -10%,#24306a 0%,transparent 60%),
+             radial-gradient(700px 400px at -10% 30%,#3a1d3f 0%,transparent 60%),var(--bg);
+  background-attachment:fixed;
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;
+  min-height:100vh;-webkit-font-smoothing:antialiased;
+}
+button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+.wrap{max-width:480px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom))}
+
+/* 헤더 */
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.brand{font-weight:900;font-size:22px;letter-spacing:-.5px}
+.brand span{background:linear-gradient(90deg,var(--swim),var(--golf),var(--push));-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand small{display:block;font-size:12px;font-weight:600;color:var(--sub);letter-spacing:0;margin-top:2px}
+.today-btn{font-size:13px;font-weight:700;padding:8px 14px;border-radius:999px;background:var(--card2);border:1px solid var(--line)}
+
+.month-nav{display:flex;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px;margin-bottom:14px}
+.month-nav button{width:44px;height:44px;border-radius:14px;font-size:22px;font-weight:700;background:var(--card2)}
+.month-nav button:active{transform:scale(.94)}
+.month-label{font-size:18px;font-weight:800}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin-bottom:14px}
+.card h2{margin:0 0 14px;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:space-between}
+.card h2 .hint{font-size:12px;color:var(--sub);font-weight:600}
+
+/* 요약 링 */
+.rings{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.ring{position:relative;width:88px;height:88px;margin:0 auto}
+.ring svg{transform:rotate(-90deg)}
+.ring .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .num b{font-size:22px;font-weight:900;line-height:1}
+.ring .num i{font-style:normal;font-size:11px;color:var(--sub);margin-top:3px}
+.ring-label{margin-top:8px;font-size:13px;font-weight:700}
+.ring-label em{font-style:normal;display:block;font-size:11px;color:var(--sub);font-weight:600;margin-top:2px}
+.track{stroke:#232c44}
+.prog{transition:stroke-dashoffset .6s cubic-bezier(.2,.8,.2,1)}
+
+/* 오늘 기록 */
+.day-head{display:flex;align-items:baseline;gap:8px;margin-bottom:14px}
+.day-head .d{font-size:20px;font-weight:900}
+.badge{font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;background:linear-gradient(90deg,var(--push),var(--push2));color:#fff}
+.badge.past{background:var(--card2);color:var(--sub)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.tile{position:relative;border-radius:18px;padding:16px 14px;text-align:left;background:var(--card2);border:1.5px solid var(--line);min-height:96px;transition:transform .12s, background .25s, border-color .25s}
+.tile:active{transform:scale(.97)}
+.tile .ico{font-size:28px;line-height:1}
+.tile .t{display:block;font-size:16px;font-weight:800;margin-top:10px}
+.tile .s{display:block;font-size:12px;color:var(--sub);margin-top:2px;font-weight:600}
+.tile .chk{position:absolute;top:12px;right:12px;width:28px;height:28px;border-radius:50%;border:2px solid #3a4562;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;color:transparent;transition:all .25s}
+.tile.swim.on{background:linear-gradient(135deg,rgba(34,211,238,.28),rgba(59,130,246,.22));border-color:var(--swim)}
+.tile.golf.on{background:linear-gradient(135deg,rgba(163,230,53,.26),rgba(34,197,94,.2));border-color:var(--golf)}
+.tile.on .s{color:var(--text)}
+.tile.swim.on .chk{background:var(--swim);border-color:var(--swim);color:#05202a}
+.tile.golf.on .chk{background:var(--golf);border-color:var(--golf);color:#142005}
+
+.push{border-radius:18px;padding:14px;background:var(--card2);border:1.5px solid var(--line);transition:border-color .25s, background .25s}
+.push.on{border-color:var(--push);background:linear-gradient(135deg,rgba(251,146,60,.2),rgba(244,63,94,.14))}
+.push-top{display:flex;align-items:center;justify-content:space-between}
+.push-top .t{font-size:16px;font-weight:800}
+.push-top .t span{font-size:22px;margin-right:6px}
+.push-val{display:flex;align-items:baseline;gap:4px}
+.push-val input{width:96px;text-align:right;font-size:34px;font-weight:900;background:transparent;border:0;color:var(--text);outline:none;font-family:inherit;padding:0}
+.push-val input::-webkit-outer-spin-button,.push-val input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.push-val input[type=number]{-moz-appearance:textfield}
+.push-val small{font-size:14px;color:var(--sub);font-weight:700}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.steps button{height:48px;border-radius:14px;font-size:16px;font-weight:800;background:#252f48}
+.steps button.plus{background:linear-gradient(135deg,var(--push),var(--push2));color:#fff}
+.steps button:active{transform:scale(.94)}
+
+/* 달력 */
+.week{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;color:var(--sub);font-weight:700;margin-bottom:6px}
+.week div:first-child{color:#f87171}.week div:last-child{color:#60a5fa}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.cell{aspect-ratio:1/1.12;border-radius:12px;background:var(--card2);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:6px;font-size:13px;font-weight:700;border:1.5px solid transparent;position:relative}
+.cell.empty{background:transparent}
+.cell.today{color:var(--push)}
+.cell.sel{border-color:#fff;background:#26304a}
+.cell.future{opacity:.45}
+.dots{display:flex;gap:3px;margin-top:5px}
+.dot{width:6px;height:6px;border-radius:50%}
+.dot.s{background:var(--swim)}.dot.g{background:var(--golf)}
+.pn{position:absolute;bottom:4px;font-size:9px;font-weight:800;color:var(--push)}
+.legend{display:flex;gap:14px;justify-content:center;margin-top:12px;font-size:12px;color:var(--sub);font-weight:600}
+.legend span{display:flex;align-items:center;gap:5px}
+
+/* 차트 */
+.chart-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.cs{background:var(--card2);border-radius:14px;padding:10px;text-align:center}
+.cs b{display:block;font-size:18px;font-weight:900}
+.cs i{font-style:normal;font-size:11px;color:var(--sub);font-weight:600}
+#chart{width:100%;height:auto;display:block}
+#chart text{font-family:inherit}
+
+.foot{display:flex;gap:8px;margin-top:4px}
+.foot button{flex:1;height:44px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:13px;font-weight:700;color:var(--sub)}
+.note{text-align:center;font-size:11px;color:#5d6885;margin-top:12px;line-height:1.6}
+
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;background:#fff;color:#111;font-weight:800;font-size:14px;padding:12px 18px;border-radius:999px;transition:all .3s;pointer-events:none;z-index:9;white-space:nowrap}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.06)}100%{transform:scale(1)}}
+.pop{animation:pop .3s}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top">
+    <div class="brand"><span>DAILY WORKOUT</span><small id="greet">오늘도 힘차게!</small></div>
+    <button class="today-btn" id="goToday">오늘</button>
+  </div>
+
+  <div class="month-nav">
+    <button id="prev" aria-label="이전 달">‹</button>
+    <div class="month-label" id="monthLabel"></div>
+    <button id="next" aria-label="다음 달">›</button>
+  </div>
+
+  <!-- 이번 달 요약 -->
+  <div class="card">
+    <h2>이번 달 요약 <span class="hint" id="sumHint"></span></h2>
+    <div class="rings">
+      <div>
+        <div class="ring"><svg width="88" height="88"><circle class="track" cx="44" cy="44" r="36" fill="none" stroke-width="9"/><circle id="rSwim" class="prog" cx="44" cy="44" r="36" fill="none" stroke="url(#gSwim)" stroke-width="9" stroke-linecap="round"/>
+          <defs><linearGradient id="gSwim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#3b82f6"/></linearGradient>
+          <linearGradient id="gGolf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a3e635"/><stop offset="1" stop-color="#22c55e"/></linearGradient>
+          <linearGradient id="gPushR" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fb923c"/><stop offset="1" stop-color="#f43f5e"/></linearGradient></defs></svg>
+          <div class="num"><b id="nSwim">0</b><i>일</i></div></div>
+        <div class="ring-label">🏊 수영<em id="pSwim"></em></div>
+      </div>
+      <div>
+        <div class="ring"><svg width="88" height="88"><circle class="track" cx="44" cy="44" r="36" fill="none" stroke-width="9"/><circle id="rGolf" class="prog" cx="44" cy="44" r="36" fill="none" stroke="url(#gGolf)" stroke-width="9" stroke-linecap="round"/></svg>
+          <div class="num"><b id="nGolf">0</b><i>일</i></div></div>
+        <div class="ring-label">⛳ 골프연습<em id="pGolf"></em></div>
+      </div>
+      <div>
+        <div class="ring"><svg width="88" height="88"><circle class="track" cx="44" cy="44" r="36" fill="none" stroke-width="9"/><circle id="rPush" class="prog" cx="44" cy="44" r="36" fill="none" stroke="url(#gPushR)" stroke-width="9" stroke-linecap="round"/></svg>
+          <div class="num"><b id="nPush">0</b><i>개</i></div></div>
+        <div class="ring-label">💪 푸시업<em id="pPush"></em></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 선택한 날 기록 -->
+  <div class="card">
+    <div class="day-head"><div class="d" id="dayLabel"></div><span class="badge" id="dayBadge"></span></div>
+    <div class="tiles">
+      <button class="tile swim" id="tSwim"><span class="ico">🏊</span><span class="t">수영</span><span class="s" id="sSwim">탭해서 체크</span><span class="chk">✓</span></button>
+      <button class="tile golf" id="tGolf"><span class="ico">⛳</span><span class="t">골프연습</span><span class="s" id="sGolf">탭해서 체크</span><span class="chk">✓</span></button>
+    </div>
+    <div class="push" id="pushBox">
+      <div class="push-top">
+        <div class="t"><span>💪</span>푸시업</div>
+        <div class="push-val"><input id="pushInput" type="number" inputmode="numeric" min="0" max="9999" value="0"><small>개</small></div>
+      </div>
+      <div class="steps">
+        <button data-d="-5">−5</button>
+        <button data-d="-1">−1</button>
+        <button data-d="1" class="plus">+1</button>
+        <button data-d="5" class="plus">+5</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 달력 -->
+  <div class="card">
+    <h2>월간 달력 <span class="hint">날짜를 탭해 기록 수정</span></h2>
+    <div class="week"><div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div></div>
+    <div class="cal" id="cal"></div>
+    <div class="legend"><span><i class="dot s"></i>수영</span><span><i class="dot g"></i>골프</span><span style="color:var(--push)">숫자=푸시업</span></div>
+  </div>
+
+  <!-- 푸시업 차트 -->
+  <div class="card">
+    <h2>푸시업 일별 기록 <span class="hint">막대를 탭하면 해당 날짜로</span></h2>
+    <div class="chart-stats">
+      <div class="cs"><b id="cTotal">0</b><i>합계</i></div>
+      <div class="cs"><b id="cAvg">0</b><i>한 날 평균</i></div>
+      <div class="cs"><b id="cBest">0</b><i>최고 기록</i></div>
+    </div>
+    <svg id="chart" viewBox="0 0 340 190"></svg>
+  </div>
+
+  <div class="foot">
+    <button id="exportBtn">⬇ 기록 백업</button>
+    <button id="importBtn">⬆ 백업 불러오기</button>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+  </div>
+  <div class="note"><b id="syncState">📱 이 기기에 저장 중</b><br>기록은 자동 저장되어 새로고침하거나 브라우저를 껐다 켜도 그대로 남아 있어요.<br>Claude에 로그인한 상태로 열면 휴대폰·PC 어디서나 같은 기록이 보여요.</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  var KEY = 'dailyWorkoutLog_v1';
+  var memStore = {};
+  function load(){
+    try { var s = localStorage.getItem(KEY); return s ? JSON.parse(s) : {}; }
+    catch(e){ return memStore; }
+  }
+  function persist(){
+    try { localStorage.setItem(KEY, JSON.stringify(data)); }
+    catch(e){ memStore = data; }
+  }
+  var data = load();
+
+  function pad(n){ return (n < 10 ? '0' : '') + n; }
+  function keyOf(y, m, d){ return y + '-' + pad(m + 1) + '-' + pad(d); }
+  var now = new Date();
+  var todayKey = keyOf(now.getFullYear(), now.getMonth(), now.getDate());
+  var viewY = now.getFullYear(), viewM = now.getMonth();
+  var sel = todayKey;
+  var WD = ['일','월','화','수','목','금','토'];
+
+  function rec(k){ var r = data[k] || {}; return { swim: !!r.swim, golf: !!r.golf, push: +r.push || 0 }; }
+  function store(k, r){
+    if (!r.swim && !r.golf && !r.push) delete data[k]; else data[k] = r;
+    persist(); remoteSave(k);
+  }
+
+  // ===== 계정 동기화 (Claude 로그인 시) =====
+  var cloud = null, uid = null, timers = {}, firstSync = true;
+  function docPath(k){ return 'data/users/' + uid + '/' + k; }
+  function remoteSave(k){
+    if (!cloud || !uid) return;
+    clearTimeout(timers[k]);
+    timers[k] = setTimeout(function(){
+      delete timers[k];
+      var r = data[k], ref = cloud.doc(docPath(k)), pr;
+      try { pr = r ? ref.set({ date: k, swim: !!r.swim, golf: !!r.golf, push: +r.push || 0 }) : ref.delete(); }
+      catch(e){ setSync(false); return; }
+      if (pr && pr.catch) pr.catch(function(){ setSync(false, '동기화 실패 · 이 기기에 저장됨'); });
+    }, 600);
+  }
+  function setSync(on, msg){
+    var el = $('syncState'); if (!el) return;
+    el.textContent = msg || (on ? '☁ 계정에 동기화 중 · 어느 기기에서나 같은 기록' : '📱 이 기기에 저장 중');
+    el.style.color = on ? '#22d3ee' : '';
+  }
+  function startSync(){
+    if (!window.claude || !window.claude.use) return;
+    Promise.all([window.claude.use('db'), window.claude.use('user')]).then(function(res){
+      var db = res[0], user = res[1];
+      if (!db || !user) return;
+      return user.id().then(function(id){
+        if (!id) return;
+        cloud = db; uid = id;
+        cloud.collection('data/users/' + uid).onSnapshot(function(snap){
+          if (snap.metadata && snap.metadata.fromCache) return;
+          var remote = {};
+          (snap.docs || []).forEach(function(d){
+            var v = d.data ? d.data() : null; if (!v) return;
+            var k = v.date || d.id;
+            if (/^\d{4}-\d{2}-\d{2}$/.test(k)) remote[k] = { swim: !!v.swim, golf: !!v.golf, push: +v.push || 0 };
+          });
+          if (firstSync){
+            firstSync = false;
+            for (var k in data) if (!remote[k]) { remote[k] = data[k]; remoteSave(k); }
+          }
+          for (var t in timers) if (data[t]) remote[t] = data[t]; else delete remote[t];
+          data = remote; persist(); setSync(true);
+          if (document.activeElement !== $('pushInput')) render();
+        }, function(){ setSync(false); });
+      });
+    }).catch(function(){});
+  }
+  function buzz(){ try { if (navigator.vibrate) navigator.vibrate(12); } catch(e){} }
+  function $(id){ return document.getElementById(id); }
+  function daysIn(y, m){ return new Date(y, m + 1, 0).getDate(); }
+
+  var toastT;
+  function toast(msg){
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(function(){ t.classList.remove('show'); }, 1600);
+  }
+
+  function setRing(id, ratio){
+    var c = 2 * Math.PI * 36, el = $(id);
+    ratio = Math.max(0, Math.min(1, ratio));
+    el.style.strokeDasharray = c;
+    el.style.strokeDashoffset = c * (1 - ratio);
+  }
+
+  function monthStats(){
+    var n = daysIn(viewY, viewM), s = 0, g = 0, total = 0, pd = 0, best = 0, pushes = [];
+    for (var d = 1; d <= n; d++){
+      var r = rec(keyOf(viewY, viewM, d));
+      if (r.swim) s++; if (r.golf) g++;
+      if (r.push > 0){ total += r.push; pd++; if (r.push > best) best = r.push; }
+      pushes.push(r.push);
+    }
+    return { n: n, swim: s, golf: g, total: total, pushDays: pd, best: best, pushes: pushes };
+  }
+
+  function render(){
+    var st = monthStats();
+    $('monthLabel').textContent = viewY + '년 ' + (viewM + 1) + '월';
+
+    // 요약
+    var isCur = viewY === now.getFullYear() && viewM === now.getMonth();
+    var base = isCur ? now.getDate() : st.n;
+    $('sumHint').textContent = isCur ? (now.getDate() + '일째 진행 중') : (st.n + '일 기준');
+    $('nSwim').textContent = st.swim; $('nGolf').textContent = st.golf;
+    $('nPush').textContent = st.total >= 10000 ? (Math.round(st.total / 100) / 10 + 'k') : st.total;
+    $('pSwim').textContent = '월 ' + st.n + '일 중'; $('pGolf').textContent = '월 ' + st.n + '일 중';
+    $('pPush').textContent = st.pushDays + '일 실시';
+    setRing('rSwim', st.swim / base); setRing('rGolf', st.golf / base); setRing('rPush', st.pushDays / base);
+
+    // 선택한 날
+    var p = sel.split('-'), sd = new Date(+p[0], +p[1] - 1, +p[2]);
+    $('dayLabel').textContent = (sd.getMonth() + 1) + '월 ' + sd.getDate() + '일 (' + WD[sd.getDay()] + ')';
+    var b = $('dayBadge');
+    if (sel === todayKey){ b.textContent = '오늘'; b.className = 'badge'; }
+    else { b.textContent = sel < todayKey ? '지난 기록' : '미래'; b.className = 'badge past'; }
+    var r = rec(sel);
+    $('tSwim').classList.toggle('on', r.swim); $('sSwim').textContent = r.swim ? '완료!' : '탭해서 체크';
+    $('tGolf').classList.toggle('on', r.golf); $('sGolf').textContent = r.golf ? '완료!' : '탭해서 체크';
+    if (document.activeElement !== $('pushInput')) $('pushInput').value = r.push;
+    $('pushBox').classList.toggle('on', r.push > 0);
+
+    // 인사말
+    var tr = rec(todayKey), cnt = (tr.swim ? 1 : 0) + (tr.golf ? 1 : 0) + (tr.push > 0 ? 1 : 0);
+    $('greet').textContent = cnt === 0 ? '오늘도 힘차게 시작해볼까요? 🔥' : cnt === 3 ? '오늘 운동 올클리어! 최고예요 🏆' : '오늘 ' + cnt + '가지 완료! 계속 가볼까요 💪';
+
+    renderCal(st); renderChart(st);
+  }
+
+  function renderCal(st){
+    var cal = $('cal'), first = new Date(viewY, viewM, 1).getDay(), h = '';
+    for (var i = 0; i < first; i++) h += '<div class="cell empty"></div>';
+    for (var d = 1; d <= st.n; d++){
+      var k = keyOf(viewY, viewM, d), r = rec(k), cls = 'cell';
+      if (k === todayKey) cls += ' today';
+      if (k === sel) cls += ' sel';
+      if (k > todayKey) cls += ' future';
+      h += '<button class="' + cls + '" data-k="' + k + '">' + d +
+        '<span class="dots">' + (r.swim ? '<i class="dot s"></i>' : '') + (r.golf ? '<i class="dot g"></i>' : '') + '</span>' +
+        (r.push > 0 ? '<span class="pn">' + r.push + '</span>' : '') + '</button>';
+    }
+    cal.innerHTML = h;
+  }
+
+  function niceMax(v){
+    if (v <= 10) return 10;
+    var steps = [20, 30, 50, 100, 150, 200, 300, 500, 1000, 2000, 5000, 10000];
+    for (var i = 0; i < steps.length; i++) if (v <= steps[i]) return steps[i];
+    return Math.ceil(v / 1000) * 1000;
+  }
+
+  function renderChart(st){
+    var W = 340, H = 190, L = 30, R = 6, T = 22, B = 22;
+    var cw = W - L - R, chH = H - T - B, n = st.n;
+    var mx = niceMax(st.best), slot = cw / n, bw = Math.max(4, slot * 0.62);
+    var s = '<defs><linearGradient id="gPush" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f43f5e"/><stop offset="1" stop-color="#fb923c"/></linearGradient></defs>';
+    for (var gi = 0; gi <= 4; gi++){
+      var gy = T + chH - chH * gi / 4, val = Math.round(mx * gi / 4);
+      s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + gy + '" y2="' + gy + '" stroke="#263049" stroke-dasharray="' + (gi ? '3 4' : '0') + '"/>';
+      s += '<text x="' + (L - 6) + '" y="' + (gy + 3.5) + '" text-anchor="end" font-size="9" fill="#6b7694">' + val + '</text>';
+    }
+    if (st.pushDays > 0){
+      var avg = st.total / st.pushDays, ay = T + chH - chH * avg / mx;
+      s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + ay + '" y2="' + ay + '" stroke="#fde68a" stroke-width="1" stroke-dasharray="5 4" opacity=".7"/>';
+    }
+    for (var i = 0; i < n; i++){
+      var d = i + 1, k = keyOf(viewY, viewM, d), v = st.pushes[i];
+      var x = L + slot * i + (slot - bw) / 2, bh = v > 0 ? Math.max(3, chH * v / mx) : 0, y = T + chH - bh;
+      var isSel = k === sel;
+      s += '<rect x="' + (L + slot * i) + '" y="' + T + '" width="' + slot + '" height="' + chH + '" fill="' + (isSel ? 'rgba(255,255,255,.07)' : 'transparent') + '" data-k="' + k + '"/>';
+      if (v > 0) s += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + bh + '" rx="' + Math.min(3, bw / 2) + '" fill="url(#gPush)" opacity="' + (isSel || v === st.best ? 1 : .8) + '" data-k="' + k + '"/>';
+      if (v > 0 && (isSel || v === st.best))
+        s += '<text x="' + (x + bw / 2) + '" y="' + (y - 5) + '" text-anchor="middle" font-size="10" font-weight="800" fill="' + (isSel ? '#fff' : '#fb923c') + '">' + v + '</text>';
+      if (d === 1 || d % 5 === 0 || isSel)
+        s += '<text x="' + (L + slot * i + slot / 2) + '" y="' + (H - 7) + '" text-anchor="middle" font-size="9" font-weight="' + (isSel ? 800 : 500) + '" fill="' + (isSel ? '#fff' : '#6b7694') + '">' + d + '</text>';
+    }
+    $('chart').innerHTML = s;
+    $('cTotal').textContent = st.total.toLocaleString();
+    $('cAvg').textContent = st.pushDays ? Math.round(st.total / st.pushDays) : 0;
+    $('cBest').textContent = st.best;
+  }
+
+  function pop(el){ el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+
+  // 이벤트
+  $('tSwim').addEventListener('click', function(){
+    var r = rec(sel); r.swim = !r.swim; store(sel, r); buzz(); pop(this); render();
+    if (r.swim) toast('🏊 수영 완료! 멋져요');
+  });
+  $('tGolf').addEventListener('click', function(){
+    var r = rec(sel); r.golf = !r.golf; store(sel, r); buzz(); pop(this); render();
+    if (r.golf) toast('⛳ 골프연습 완료! 나이스샷');
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.steps button'), function(btn){
+    btn.addEventListener('click', function(){
+      var r = rec(sel); r.push = Math.max(0, Math.min(9999, r.push + (+btn.getAttribute('data-d'))));
+      store(sel, r); buzz(); $('pushInput').value = r.push; render();
+    });
+  });
+  $('pushInput').addEventListener('input', function(){
+    var v = parseInt(this.value, 10); if (isNaN(v) || v < 0) v = 0; if (v > 9999) v = 9999;
+    var r = rec(sel); r.push = v; store(sel, r); render();
+  });
+  $('pushInput').addEventListener('focus', function(){ this.select(); });
+  $('pushInput').addEventListener('blur', function(){ this.value = rec(sel).push; });
+
+  $('cal').addEventListener('click', function(e){
+    var c = e.target.closest('[data-k]'); if (!c) return;
+    sel = c.getAttribute('data-k'); buzz(); render();
+  });
+  $('chart').addEventListener('click', function(e){
+    var k = e.target.getAttribute && e.target.getAttribute('data-k'); if (!k) return;
+    sel = k; buzz(); render();
+  });
+
+  function moveMonth(delta){
+    viewM += delta;
+    if (viewM < 0){ viewM = 11; viewY--; } if (viewM > 11){ viewM = 0; viewY++; }
+    sel = (viewY === now.getFullYear() && viewM === now.getMonth()) ? todayKey : keyOf(viewY, viewM, 1);
+    buzz(); render();
+  }
+  $('prev').addEventListener('click', function(){ moveMonth(-1); });
+  $('next').addEventListener('click', function(){ moveMonth(1); });
+  $('goToday').addEventListener('click', function(){
+    viewY = now.getFullYear(); viewM = now.getMonth(); sel = todayKey; buzz(); render();
+  });
+
+  // 좌우 스와이프로 월 이동 (달력·차트 영역)
+  var sx = null, sy = null;
+  document.addEventListener('touchstart', function(e){
+    if (!e.target.closest('#cal, #chart')) { sx = null; return; }
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+  }, { passive: true });
+  document.addEventListener('touchend', function(e){
+    if (sx === null) return;
+    var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) moveMonth(dx < 0 ? 1 : -1);
+    sx = null;
+  }, { passive: true });
+
+  // 백업
+  $('exportBtn').addEventListener('click', function(){
+    var fname = '운동기록_백업_' + todayKey + '.json', json = JSON.stringify(data, null, 1);
+    var p = (window.claude && window.claude.use) ? window.claude.use('downloads') : Promise.resolve(null);
+    p.then(function(dl){
+      if (dl) return dl.save({ filename: fname, data: json }).then(function(){ toast('백업 파일을 저장했어요'); }, function(){ toast('저장이 취소됐어요'); });
+      legacyExport(fname, json);
+    }).catch(function(){ legacyExport(fname, json); });
+  });
+  function legacyExport(fname, json){
+    var blob = new Blob([json], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = fname;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+    toast('백업 파일을 저장했어요');
+  }
+  $('importBtn').addEventListener('click', function(){ $('importFile').click(); });
+  $('importFile').addEventListener('change', function(){
+    var f = this.files[0]; if (!f) return;
+    var fr = new FileReader();
+    fr.onload = function(){
+      try {
+        var obj = JSON.parse(fr.result), c = 0;
+        for (var k in obj) if (/^\d{4}-\d{2}-\d{2}$/.test(k)) { data[k] = obj[k]; remoteSave(k); c++; }
+        persist(); render(); toast(c + '일치 기록을 불러왔어요');
+      } catch(e){ toast('백업 파일을 읽을 수 없어요'); }
+    };
+    fr.readAsText(f); this.value = '';
+  });
+
+  // 자정이 지나면 오늘 날짜 갱신
+  document.addEventListener('visibilitychange', function(){
+    if (document.hidden) return;
+    var n2 = new Date(), k2 = keyOf(n2.getFullYear(), n2.getMonth(), n2.getDate());
+    if (k2 !== todayKey){ var wasToday = sel === todayKey; now = n2; todayKey = k2; if (wasToday){ sel = k2; viewY = n2.getFullYear(); viewM = n2.getMonth(); } render(); }
+  });
+
+  render();
+  startSync();
+})();
+</script>
+</body>
+</html>
